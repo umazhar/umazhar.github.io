@@ -115,7 +115,7 @@ a:hover {
 }
 
 
-/* blog images: force-fit inside the text column */
+/* post images: force-fit inside the text column */
 article img,
 .article-content img {
   max-width: 100%;

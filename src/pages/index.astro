@@ -20,20 +20,11 @@ import AnimatedText from '../components/AnimatedText.astro';
     <figcaption>Campsite near Golden Ears Peak - Maple Ridge, British Columbia</figcaption>
   </figure>
     <p class="hero-description">
-      <AnimatedText text="I graduated from UBC with a degree in Electrical Engineering in 2025." />
+      <AnimatedText text="UBC Electrical Engineering 25'" />
     </p>
     <p class="hero-description">
-      <AnimatedText text="I am currently working as a silicon design engineer at AMD. Outside of work, I enjoy hiking, backpacking, video games, trying new food, and exploring the trails and many mountains of the Pacific Northwest." />
-  
-    </section>
-
-  <section class="interests fade-in">
-    <h2>Interests</h2>
-    <ul class="interests-list">
-      <li>CPU/GPU microarchitecture</li>
-      <li>Design verification methodologies</li>
-      <li>Practical applications of AI in work for productivity</li>
-    </ul>
+      <AnimatedText text="Outside of work, I enjoy hiking, backpacking, video games, trying new food, and exploring the trails and many mountains of the Pacific Northwest." />
+    </p>
   </section>
 
   <section class="social-links fade-in">
@@ -78,10 +69,6 @@ import AnimatedText from '../components/AnimatedText.astro';
   .hero-description { font-size: 1.125rem; line-height: 1.7; color: var(--text-secondary); }
 
   section + section { margin-top: 3rem; }
-  h2 { font-size: 1.1rem; font-weight: 500; margin-bottom: .5rem; }
-  ul { list-style: none; padding: 0; }
-  li { padding-left: 1.5rem; position: relative; margin-bottom: .5rem; }
-  li::before { content: '→'; position: absolute; left: 0; color: var(--accent); }
 
   /* ----  SOCIAL LINKS  ---- */
   .social-links {

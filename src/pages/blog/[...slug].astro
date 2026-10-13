@@ -1,19 +1,10 @@
 ---
 import { getCollection } from 'astro:content';
-import BlogLayout from '../../layouts/BlogLayout.astro';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog');
-  return posts.map((post) => ({
-    params: { slug: post.slug },
-    props: post,
-  }));
+  const posts = await getCollection('posts');
+  return posts.map((post) => ({ params: { slug: post.slug } }));
 }
 
-const post = Astro.props;
-const { Content } = await post.render();
+return Astro.redirect(`/posts/${Astro.params.slug}/`, 301);
 ---
-
-<BlogLayout frontmatter={post.data}>
-  <Content />
-</BlogLayout>

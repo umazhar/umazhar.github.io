@@ -1,0 +1,145 @@
+---
+export type GalleryImage = {
+  src: string;
+  fullSrc?: string;
+  alt: string;
+  caption?: string;
+  width?: number;
+  height?: number;
+};
+
+interface Props {
+  images: GalleryImage[];
+}
+
+const { images } = Astro.props;
+---
+
+<photo-gallery>
+<div class="photo-gallery" aria-label="Photo gallery">
+  {images.map(({ src, fullSrc, alt, caption, width, height }) => (
+    <figure>
+      <a href={fullSrc ?? src} data-photo aria-label={`Enlarge: ${alt}`}>
+      <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
+      </a>
+      {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+  ))}
+</div>
+<dialog class="photo-viewer" aria-label="Full-resolution photo">
+  <button type="button" class="viewer-close" aria-label="Close photo">×</button>
+  <img class="viewer-image" alt="" />
+</dialog>
+</photo-gallery>
+
+<script>
+  class PhotoGallery extends HTMLElement {
+    connectedCallback() {
+      const dialog = this.querySelector<HTMLDialogElement>('dialog')!;
+      const image = dialog.querySelector<HTMLImageElement>('img')!;
+      this.querySelectorAll<HTMLAnchorElement>('[data-photo]').forEach((link) => {
+        link.onclick = (event) => {
+          // Preserve normal open-in-new-tab behavior.
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          image.src = link.href;
+          image.alt = link.querySelector('img')?.alt ?? '';
+          dialog.showModal();
+        };
+      });
+      dialog.querySelector<HTMLButtonElement>('button')!.onclick = () => dialog.close();
+      dialog.onclick = (event) => {
+        if (event.target === dialog) dialog.close();
+      };
+      dialog.onclose = () => image.removeAttribute('src');
+    }
+  }
+  if (!customElements.get('photo-gallery')) {
+    customElements.define('photo-gallery', PhotoGallery);
+  }
+</script>
+
+<style>
+  photo-gallery { display: block; }
+  [data-photo] { display: block; cursor: zoom-in; }
+  [data-photo]:hover { opacity: 1; }
+  [data-photo]:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+  .photo-viewer {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 3.5rem 1rem 1rem;
+    border: 0;
+    background: transparent;
+    overflow: hidden;
+    cursor: zoom-out;
+  }
+  .photo-viewer[open] { display: flex; align-items: center; justify-content: center; }
+  .photo-viewer::backdrop { background: rgba(0, 0, 0, 0.9); }
+  .photo-viewer .viewer-image {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    margin: 0;
+    border-radius: 0;
+    cursor: default;
+  }
+  .viewer-close {
+    position: absolute;
+    right: 1rem;
+    top: .5rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 50%;
+    background: #222;
+    color: white;
+    font-size: 2rem;
+    cursor: pointer;
+  }
+  :global(html:has(.photo-viewer[open])) { overflow: hidden; }
+  /* CSS columns create a responsive masonry layout without cropping photos. */
+  .photo-gallery {
+    columns: 3 14rem;
+    column-gap: 0.9rem;
+    margin: 2rem 0;
+  }
+
+  figure {
+    break-inside: avoid;
+    display: inline-block;
+    width: 100%;
+    margin: 0 0 0.9rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--bg);
+  }
+
+  .photo-gallery img {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    margin: 0;
+  }
+
+  figcaption {
+    padding: 0.65rem 0.75rem;
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 34rem) {
+    .photo-gallery {
+      columns: 1;
+    }
+  }
+</style>

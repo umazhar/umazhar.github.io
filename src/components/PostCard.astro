@@ -6,7 +6,7 @@ const dateOptions: Intl.DateTimeFormatOptions = datePrecision === 'month'
   : { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' };
 ---
 
-<article class="blog-post slide-in">
+<article class="post-card slide-in">
   <time class="post-date" datetime={pubDate}>{new Date(pubDate).toLocaleDateString('en-US', dateOptions)}</time>
   <h3 class="post-title">
     <a href={url}>{title}</a>
@@ -15,13 +15,13 @@ const dateOptions: Intl.DateTimeFormatOptions = datePrecision === 'month'
 </article>
 
 <style>
-  .blog-post {
+  .post-card {
     margin-bottom: 2rem;
     padding-bottom: 2rem;
     border-bottom: 1px solid var(--border);
   }
 
-  .blog-post:last-child {
+  .post-card:last-child {
     border-bottom: none;
   }
 
