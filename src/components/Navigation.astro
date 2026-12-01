@@ -9,6 +9,7 @@ const currentPath = Astro.url.pathname;
       <a href="/" class="nav-link" class:list={{"active": currentPath === "/"}}>Home</a>
       <!-- <a href="/about" class="nav-link" class:list={{"active": currentPath === "/about"}}>About</a> -->
       <a href="/posts" class="nav-link" class:list={{"active": currentPath.startsWith("/posts")}}>Posts</a>
+      <a href="/map" class="nav-link" class:list={{"active": currentPath === "/map" || currentPath === "/map/"}} aria-current={currentPath === "/map" || currentPath === "/map/" ? "page" : undefined}>Map</a>
     </div>
   </div>
 </nav>

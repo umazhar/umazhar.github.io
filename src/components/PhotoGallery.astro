@@ -8,28 +8,77 @@ export type GalleryImage = {
   height?: number;
 };
 
-interface Props {
-  images: GalleryImage[];
-}
+type GalleryVideo = {
+  src: string;
+  poster: string;
+  label: string;
+  width: number;
+  height: number;
+};
 
-const { images } = Astro.props;
+type Props = { featuredImage?: GalleryImage } & (
+  | { images: GalleryImage[]; items?: never }
+  | { items: (GalleryImage | GalleryVideo)[]; images?: never }
+);
+
+const { images, items, featuredImage } = Astro.props;
+const media = items ?? images;
+const groups = featuredImage
+  ? [
+      { layout: 'featured-row', entries: [featuredImage, ...media.slice(0, 1)] },
+      { layout: 'gallery-columns', entries: media.slice(1) },
+    ]
+  : [{ layout: 'gallery-columns', entries: media }];
 ---
 
-<photo-gallery>
-<div class="photo-gallery" aria-label="Photo gallery">
-  {images.map(({ src, fullSrc, alt, caption, width, height }) => (
-    <figure>
-      <a href={fullSrc ?? src} data-photo aria-label={`Enlarge: ${alt}`}>
-      <img src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" />
-      </a>
-      {caption && <figcaption>{caption}</figcaption>}
-    </figure>
-  ))}
-</div>
-<dialog class="photo-viewer" aria-label="Full-resolution photo">
-  <button type="button" class="viewer-close" aria-label="Close photo">×</button>
-  <img class="viewer-image" alt="" />
-</dialog>
+<photo-gallery class:list={{ 'has-featured-image': featuredImage }}>
+  <div
+    class:list={['photo-gallery', { 'photo-gallery--featured': featuredImage }]}
+    aria-label={items ? 'Photo and video gallery' : 'Photo gallery'}
+  >
+    {groups.map(({ layout, entries }) => (
+      <div class={layout}>
+        {entries.map((item) => (
+          <figure>
+            {'poster' in item ? (
+              <div class="gallery-video">
+                <video
+                  aria-label={item.label}
+                  controls
+                  playsinline
+                  preload="none"
+                  poster={item.poster}
+                  style={`--video-ratio: ${item.width} / ${item.height}`}
+                >
+                  <source src={item.src} type="video/mp4" />
+                </video>
+                <button
+                  type="button"
+                  class="video-toggle"
+                  aria-label={`Play: ${item.label}`}
+                  data-state="play"
+                  hidden
+                >
+                  <span class="video-icon" aria-hidden="true"></span>
+                </button>
+              </div>
+            ) : (
+              <>
+                <a href={item.fullSrc ?? item.src} data-photo aria-label={`Enlarge: ${item.alt}`}>
+                  <img src={item.src} alt={item.alt} width={item.width} height={item.height} loading="lazy" decoding="async" />
+                </a>
+                {item.caption && <figcaption>{item.caption}</figcaption>}
+              </>
+            )}
+          </figure>
+        ))}
+      </div>
+    ))}
+  </div>
+  <dialog class="photo-viewer" aria-label="Full-resolution photo">
+    <button type="button" class="viewer-close" aria-label="Close photo">×</button>
+    <img class="viewer-image" alt="" />
+  </dialog>
 </photo-gallery>
 
 <script>
@@ -52,6 +101,35 @@ const { images } = Astro.props;
         if (event.target === dialog) dialog.close();
       };
       dialog.onclose = () => image.removeAttribute('src');
+
+      this.querySelectorAll('.gallery-video').forEach((player) => {
+        const video = player.querySelector('video')!;
+        const toggle = player.querySelector('button')!;
+        const label = video.getAttribute('aria-label');
+
+        const updateButton = () => {
+          const action = video.ended ? 'Replay' : video.paused ? 'Play' : 'Pause';
+          toggle.dataset.state = action.toLowerCase();
+          toggle.setAttribute('aria-label', `${action}: ${label}`);
+        };
+
+        toggle.onclick = () => {
+          if (!video.paused && !video.ended) {
+            video.pause();
+            return;
+          }
+
+          if (video.ended) video.currentTime = 0;
+          video.play().catch(updateButton);
+        };
+        video.onplay = updateButton;
+        video.onpause = updateButton;
+        video.onended = updateButton;
+        video.onseeked = updateButton;
+        updateButton();
+        video.controls = false;
+        toggle.hidden = false;
+      });
     }
   }
   if (!customElements.get('photo-gallery')) {
@@ -104,11 +182,56 @@ const { images } = Astro.props;
     cursor: pointer;
   }
   :global(html:has(.photo-viewer[open])) { overflow: hidden; }
-  /* CSS columns create a responsive masonry layout without cropping photos. */
+  /* Keep each tile in its own aspect ratio within the masonry columns. */
   .photo-gallery {
     columns: 3 14rem;
     column-gap: 0.9rem;
     margin: 2rem 0;
+  }
+
+  .featured-row,
+  .gallery-columns { display: contents; }
+
+  .featured-row > figure:first-child {
+    display: block;
+    column-span: all;
+  }
+
+  .has-featured-image { container-type: inline-size; }
+
+  @container (min-width: 43.8rem) {
+    .photo-gallery--featured { columns: auto; }
+
+    .featured-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      column-gap: 0.9rem;
+    }
+
+    .featured-row > figure:first-child { grid-column: span 2; }
+
+    .featured-row > figure:nth-child(2) {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .featured-row > figure:nth-child(2) > [data-photo] {
+      position: relative;
+      flex: 1;
+    }
+
+    .featured-row > figure:nth-child(2) > [data-photo] img {
+      position: absolute;
+      inset: 0;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .photo-gallery--featured .gallery-columns {
+      display: block;
+      columns: 3;
+      column-gap: 0.9rem;
+    }
   }
 
   figure {
@@ -122,12 +245,68 @@ const { images } = Astro.props;
     background: var(--bg);
   }
 
-  .photo-gallery img {
+  .photo-gallery img,
+  .photo-gallery video {
     display: block;
     width: 100%;
     max-width: 100%;
     height: auto;
     margin: 0;
+  }
+
+  .photo-gallery video {
+    aspect-ratio: var(--video-ratio);
+    object-fit: cover;
+  }
+
+  .photo-gallery video:fullscreen {
+    object-fit: contain;
+  }
+
+  .gallery-video { position: relative; }
+
+  .video-toggle {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+    padding: 0;
+    border: 1px solid rgb(255 255 255 / 35%);
+    border-radius: 50%;
+    background: rgb(0 0 0 / 65%);
+    color: #fff;
+    cursor: pointer;
+    transition: background-color 150ms ease, opacity 150ms ease;
+  }
+
+  .video-toggle:not([hidden]) { display: grid; }
+  .video-toggle[data-state="pause"] { opacity: 0.75; }
+  .video-toggle:hover,
+  .video-toggle:focus-visible { background: rgb(0 0 0 / 85%); opacity: 1; }
+  .video-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+  .video-toggle[data-state="play"] .video-icon {
+    margin-left: 0.2rem;
+    border-block: 0.5rem solid transparent;
+    border-left: 0.8rem solid currentColor;
+  }
+
+  .video-toggle[data-state="pause"] .video-icon {
+    width: 0.8rem;
+    height: 1rem;
+    border-inline: 0.22rem solid currentColor;
+  }
+
+  .video-toggle[data-state="replay"] .video-icon::before {
+    content: '↻';
+    font-size: 1.75rem;
+    line-height: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .video-toggle { transition: none; }
   }
 
   figcaption {

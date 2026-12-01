@@ -1,0 +1,432 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { mountainHikes } from '../data/hikes';
+import 'leaflet/dist/leaflet.css';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+const dateFormat = new Intl.DateTimeFormat('en-US', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+const elevationFormat = new Intl.NumberFormat('en-CA');
+const hikesByName = [...mountainHikes].sort((a, b) => a.name.localeCompare(b.name, 'en-CA'));
+---
+
+<BaseLayout title="Map" description="A map of mountains I've hiked, with summit elevations and trip dates.">
+  <h1>Map</h1>
+  <p>Mountains I've hiked.</p>
+
+  <hike-map>
+    <div class="map-frame">
+      <div class="hike-map" data-map role="region" aria-label="Map of mountains hiked"></div>
+      <select class="map-style" data-map-style aria-label="Map style" hidden>
+        <option value="light">Light map</option>
+        <option value="dark">Dark map</option>
+      </select>
+      <p class="map-status" data-map-status role="status" hidden>Loading map…</p>
+      <noscript>Enable JavaScript to use the map. The hikes are listed below.</noscript>
+    </div>
+
+    <table class="hike-list" aria-label="Mountains hiked">
+      <thead data-hike-sort hidden>
+        <tr>
+          <th scope="col" aria-sort="ascending">
+            <button class="hike-sort" type="button" data-sort-by="name">Peak <span aria-hidden="true"></span></button>
+          </th>
+          <th scope="col" class="elevation-column">
+            <button class="hike-sort" type="button" data-sort-by="elevation">Elevation <span aria-hidden="true"></span></button>
+          </th>
+          <th scope="col" class="map-column" aria-label="Map"></th>
+        </tr>
+      </thead>
+      <tbody data-hike-list>
+        {hikesByName.map((hike) => (
+          <tr data-hike data-latitude={hike.latitude} data-longitude={hike.longitude} data-elevation={hike.elevationMetres}>
+            <th scope="row" class="hike-name">{hike.name}</th>
+            <td class="elevation-column hike-elevation">{elevationFormat.format(hike.elevationMetres)} m</td>
+            <td class="map-column">
+              <button class="focus-pin" type="button" data-focus-pin aria-label={`Show ${hike.name} on map`} hidden>Show on map</button>
+              <template>
+                <div class="hike-details">
+                  <h2>{hike.name}</h2>
+                  <p>
+                    {elevationFormat.format(hike.elevationMetres)} m
+                    {hike.hikedOn && <> · <time datetime={hike.hikedOn}>{dateFormat.format(new Date(hike.hikedOn))}</time></>}
+                  </p>
+                  {hike.postUrl && <a href={hike.postUrl}>Read the trip post</a>}
+                </div>
+              </template>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </hike-map>
+</BaseLayout>
+
+<script>
+  import { control, divIcon, featureGroup, map, marker, tileLayer, type Map as LeafletMap } from 'leaflet';
+  import { maplibreGL } from '@maplibre/maplibre-gl-leaflet';
+  import { setWorkerUrl } from 'maplibre-gl';
+  import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
+
+  setWorkerUrl(workerUrl);
+
+  const styles = {
+    light: 'https://tiles.openfreemap.org/styles/positron',
+    dark: 'https://tiles.openfreemap.org/styles/dark',
+  };
+
+  class HikeMap extends HTMLElement {
+    private mapInstance?: LeafletMap;
+
+    connectedCallback() {
+      const canvas = this.querySelector<HTMLElement>('[data-map]');
+      const status = this.querySelector<HTMLElement>('[data-map-status]');
+      const list = this.querySelector<HTMLTableSectionElement>('[data-hike-list]');
+      if (!canvas || !status || !list || this.mapInstance) return;
+
+      const rows = [...list.rows];
+      const sortControl = this.querySelector<HTMLTableSectionElement>('[data-hike-sort]');
+      if (sortControl) {
+        sortControl.hidden = false;
+        for (const button of sortControl.querySelectorAll<HTMLButtonElement>('[data-sort-by]')) {
+          button.onclick = () => {
+            const header = button.closest('th');
+            if (!header) return;
+
+            const byElevation = button.dataset.sortBy === 'elevation';
+            const previousDirection = header.getAttribute('aria-sort');
+            const descending = previousDirection === 'ascending' || (previousDirection === null && byElevation);
+            const direction = descending ? -1 : 1;
+            const orderedRows = [...rows].sort((a, b) => {
+              const byName = (a.cells[0].textContent ?? '').localeCompare(b.cells[0].textContent ?? '', 'en-CA');
+              if (!byElevation) return direction * byName;
+              const byHeight = Number(a.dataset.elevation) - Number(b.dataset.elevation);
+              return direction * byHeight || byName;
+            });
+            list.append(...orderedRows);
+
+            sortControl.querySelector('[aria-sort]')?.removeAttribute('aria-sort');
+            header.setAttribute('aria-sort', descending ? 'descending' : 'ascending');
+          };
+        }
+      }
+
+      status.hidden = false;
+      status.textContent = 'Loading map…';
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const hikeMap = map(canvas, {
+        zoomControl: false,
+        minZoom: 2,
+        maxZoom: 19,
+        scrollWheelZoom: true,
+        zoomAnimation: !reduceMotion,
+        fadeAnimation: !reduceMotion,
+      });
+      this.mapInstance = hikeMap;
+      control.zoom({ position: 'bottomright' }).addTo(hikeMap);
+      hikeMap.attributionControl.setPrefix(false);
+
+      const pinIcon = divIcon({
+        className: 'hike-pin',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+        popupAnchor: [0, -10],
+      });
+      const pins = featureGroup().addTo(hikeMap);
+
+      for (const hike of rows) {
+        const details = hike.querySelector<HTMLTemplateElement>('template')?.content.querySelector<HTMLElement>('.hike-details');
+        const name = details?.querySelector('h2')?.textContent;
+        if (!details || !name) continue;
+
+        const pin = marker([Number(hike.dataset.latitude), Number(hike.dataset.longitude)], {
+          icon: pinIcon,
+          title: name,
+        })
+          .bindPopup(details.cloneNode(true) as HTMLElement)
+          .addTo(pins);
+
+        const focusButton = hike.querySelector<HTMLButtonElement>('[data-focus-pin]');
+        if (focusButton) {
+          focusButton.hidden = false;
+          focusButton.onclick = () => {
+            hikeMap.setView(pin.getLatLng(), Math.max(hikeMap.getZoom(), 13), { animate: false });
+            pin.openPopup();
+            canvas.scrollIntoView({ block: 'center' });
+            pin.getElement()?.focus({ preventScroll: true });
+          };
+        }
+      }
+
+      const bounds = pins.getBounds();
+      if (!bounds.isValid()) {
+        status.textContent = 'No mountains on the map yet.';
+        return;
+      }
+      hikeMap.fitBounds(bounds, { padding: [44, 44], maxZoom: 14 });
+      this.addBasemap(hikeMap, status);
+    }
+
+    private addBasemap(hikeMap: LeafletMap, status: HTMLElement) {
+      const preferredStyle = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      this.dataset.theme = preferredStyle;
+
+      const webgl = document.createElement('canvas').getContext('webgl2');
+      if (!webgl) {
+        const fallback = tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        });
+        fallback.on('tileload', () => { status.hidden = true; });
+        fallback.on('tileerror', () => {
+          if (!status.hidden) status.textContent = 'Map background is unavailable.';
+        });
+        fallback.addTo(hikeMap);
+        return;
+      }
+      webgl.getExtension('WEBGL_lose_context')?.loseContext();
+
+      const basemap = maplibreGL({
+        style: styles[preferredStyle],
+        attributionControl: {
+          customAttribution: '&copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> · &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+        },
+      }).addTo(hikeMap).getMaplibreMap();
+      basemap.on('idle', () => { status.hidden = true; });
+      basemap.on('error', () => {
+        if (!status.hidden) status.textContent = 'Map background is unavailable.';
+      });
+
+      const picker = this.querySelector<HTMLSelectElement>('[data-map-style]');
+      if (picker) {
+        picker.hidden = false;
+        picker.value = preferredStyle;
+        picker.onchange = () => {
+          const theme = picker.value === 'dark' ? 'dark' : 'light';
+          this.dataset.theme = theme;
+          status.textContent = 'Loading map…';
+          status.hidden = false;
+          basemap.setStyle(styles[theme]);
+        };
+      }
+    }
+
+    disconnectedCallback() {
+      this.mapInstance?.remove();
+      this.mapInstance = undefined;
+    }
+  }
+
+  if (!customElements.get('hike-map')) customElements.define('hike-map', HikeMap);
+</script>
+
+<style>
+  hike-map {
+    display: block;
+    --map-ground: #ebeeed;
+    --map-surface: #f7faf9;
+    --map-glass: rgb(247 250 249 / 88%);
+    --map-ink: #20343b;
+    --map-muted: #4c626a;
+    --map-edge: rgb(32 52 59 / 20%);
+    --map-accent: #0a6972;
+    --map-pin: #117c83;
+    --map-hover: #e0ebec;
+  }
+
+  hike-map[data-theme='dark'] {
+    --map-ground: #20272b;
+    --map-surface: #17272e;
+    --map-glass: rgb(18 33 40 / 88%);
+    --map-ink: #e6eff2;
+    --map-muted: #b0c1c8;
+    --map-edge: rgb(230 239 242 / 20%);
+    --map-accent: #75d8dd;
+    --map-pin: #15969b;
+    --map-hover: #29424b;
+  }
+
+  .map-frame {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid var(--map-edge);
+    border-radius: 14px;
+    background: var(--map-ground);
+  }
+
+  .hike-map.leaflet-container {
+    background: var(--map-ground);
+    font-family: inherit;
+  }
+
+  .hike-map {
+    height: clamp(20rem, 54vh, 32rem);
+  }
+
+  hike-map[data-theme='dark'] .hike-map :global(.maplibregl-canvas) {
+    filter: brightness(1.6) contrast(0.83);
+  }
+
+  .map-style {
+    position: absolute;
+    z-index: 800;
+    top: 0.75rem;
+    right: 0.75rem;
+    min-height: 2.375rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+    color-scheme: light;
+  }
+
+  hike-map[data-theme='dark'] .map-style { color-scheme: dark; }
+
+  .map-style,
+  .map-status,
+  .hike-map :global(.leaflet-control-zoom) {
+    border: 1px solid var(--map-edge);
+    background: var(--map-glass);
+    color: var(--map-ink);
+    box-shadow: 0 2px 12px rgb(0 0 0 / 14%);
+    backdrop-filter: blur(12px);
+  }
+
+  .map-style:focus-visible,
+  .hike-map :global(.leaflet-control-zoom a:focus-visible) {
+    outline: 2px solid var(--map-accent);
+    outline-offset: -2px;
+  }
+
+  .hike-map :global(.leaflet-control-zoom) {
+    overflow: hidden;
+    border-radius: 12px;
+  }
+
+  .hike-map :global(.leaflet-control-zoom a) {
+    width: 36px;
+    height: 36px;
+    background: transparent;
+    color: var(--map-ink);
+    line-height: 36px;
+    border-color: var(--map-edge);
+  }
+
+  .hike-map :global(.leaflet-control-zoom a:hover) { background: var(--map-hover); }
+  .hike-map :global(.leaflet-control-zoom a.leaflet-disabled) { opacity: 0.55; }
+
+  .hike-map :global(.leaflet-control-attribution) {
+    padding-inline: 0.5rem;
+    border-radius: 8px 0 0;
+    background: var(--map-glass);
+    color: var(--map-muted);
+  }
+
+  .hike-map :global(.leaflet-control-attribution a) { color: var(--map-ink); }
+
+  .map-status {
+    position: absolute;
+    top: 0.75rem;
+    left: 50%;
+    z-index: 1000;
+    transform: translateX(-50%);
+    padding: 0.25rem 0.6rem;
+    border-radius: 9px;
+    font-size: 0.875rem;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  noscript { display: block; padding: 0.75rem; }
+
+  .hike-map :global(.hike-pin) {
+    border: 3px solid white;
+    border-radius: 50%;
+    background: var(--map-pin);
+    box-shadow: 0 1px 5px rgb(0 0 0 / 45%);
+  }
+
+  .hike-map :global(.hike-pin:focus-visible) {
+    outline: 3px solid #111;
+    outline-offset: 2px;
+  }
+
+  .hike-map :global(.leaflet-popup-content-wrapper),
+  .hike-map :global(.leaflet-popup-tip) {
+    background: var(--map-surface);
+    color: var(--map-ink);
+  }
+
+  .hike-map :global(.leaflet-popup p) { color: var(--map-muted); }
+  .hike-map :global(.leaflet-popup a) { color: var(--map-accent); }
+
+  .hike-list {
+    width: 100%;
+    margin-top: 1.5rem;
+    border-collapse: collapse;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+
+  .hike-list th,
+  .hike-list td {
+    padding-block: 0.375rem;
+  }
+
+  .hike-list tbody tr { border-top: 1px solid var(--border); }
+  .hike-list th:first-child { text-align: left; }
+
+  .elevation-column,
+  .map-column {
+    width: 1%;
+    padding-inline-start: clamp(0.75rem, 3vw, 1.5rem);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .hike-sort {
+    padding-block: 0.375rem;
+    border: none;
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .hike-sort:hover,
+  th[aria-sort] .hike-sort { color: var(--accent); }
+
+  .hike-sort span::before { content: '↕'; }
+  th[aria-sort='ascending'] .hike-sort span::before { content: '↑'; }
+  th[aria-sort='descending'] .hike-sort span::before { content: '↓'; }
+
+  .hike-name { font-weight: 500; overflow-wrap: anywhere; }
+
+  .hike-elevation {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hike-details h2 { margin: 0 0 0.25rem; font-size: 1.1rem; }
+  .hike-details p { margin: 0 0 0.4rem; font-size: 0.875rem; }
+
+  .focus-pin {
+    padding-block: 0.5rem;
+    border: none;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+  }
+
+  .focus-pin:hover { text-decoration: underline; }
+</style>

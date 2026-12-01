@@ -1,5 +1,5 @@
 ---
-const { title, pubDate, description, url, datePrecision = 'day' } = Astro.props;
+const { title, pubDate, url, datePrecision = 'day' } = Astro.props;
 
 const dateOptions: Intl.DateTimeFormatOptions = datePrecision === 'month'
   ? { year: 'numeric', month: 'long', timeZone: 'UTC' }
@@ -11,7 +11,6 @@ const dateOptions: Intl.DateTimeFormatOptions = datePrecision === 'month'
   <h3 class="post-title">
     <a href={url}>{title}</a>
   </h3>
-  <p class="post-description">{description}</p>
 </article>
 
 <style>
@@ -33,7 +32,7 @@ const dateOptions: Intl.DateTimeFormatOptions = datePrecision === 'month'
   }
 
   .post-title {
-    margin-bottom: 0.5rem;
+    margin-bottom: 0;
   }
 
   .post-title a {
@@ -43,10 +42,5 @@ const dateOptions: Intl.DateTimeFormatOptions = datePrecision === 'month'
 
   .post-title a:hover {
     color: var(--accent);
-  }
-
-  .post-description {
-    color: var(--text-secondary);
-    margin-bottom: 0;
   }
 </style>

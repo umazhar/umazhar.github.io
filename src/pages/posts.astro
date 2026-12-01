@@ -18,7 +18,6 @@ posts.sort((a, b) => new Date(b.data.pubDate) - new Date(a.data.pubDate));
       <PostCard
         title={post.data.title}
         pubDate={post.data.pubDate}
-        description={post.data.description}
         url={`/posts/${post.slug}`}
         datePrecision={post.data.datePrecision}
         class="fade-in"
