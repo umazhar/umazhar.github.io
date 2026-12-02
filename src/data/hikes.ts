@@ -101,6 +101,13 @@ export const mountainHikes: MountainHike[] = [
     elevationMetres: 1692,
   },
   {
+    // Main summit: https://cdnrockiesdatabases.ca/peaks/1342
+    name: 'Sulphur Mountain',
+    latitude: 51.1233,
+    longitude: -115.556,
+    elevationMetres: 2451,
+  },
+  {
     // https://cdnrockiesdatabases.ca/peaks/1554
     name: 'Mount Yamnuska',
     latitude: 51.1244,
@@ -216,5 +223,61 @@ export const mountainHikes: MountainHike[] = [
     latitude: 52.667222,
     longitude: -118.056667,
     elevationMetres: 3363,
+  },
+  {
+    // https://mapcarta.com/N1690018369
+    name: 'West Crown (Beauty Peak)',
+    latitude: 49.4042,
+    longitude: -123.1009,
+    elevationMetres: 1401,
+  },
+  {
+    // https://www.peakbagger.com/peak.aspx?pid=34096
+    name: 'Goat Mountain',
+    latitude: 49.403762,
+    longitude: -123.079013,
+    elevationMetres: 1401,
+  },
+  {
+    // https://mapcarta.com/N9156620028
+    name: 'Goat Ridge Peak',
+    latitude: 49.4026,
+    longitude: -123.0598,
+    elevationMetres: 1269,
+  },
+  {
+    // https://www.peakbagger.com/peak.aspx?pid=50849
+    name: 'Little Goat Mountain',
+    latitude: 49.398096,
+    longitude: -123.083263,
+    elevationMetres: 1323,
+  },
+  {
+    // https://www.peakbagger.com/peak.aspx?pid=30397
+    name: 'Dam Mountain',
+    latitude: 49.394268,
+    longitude: -123.081144,
+    elevationMetres: 1349,
+  },
+  {
+    // https://www.peakbagger.com/peak.aspx?pid=882
+    name: 'Grouse Mountain',
+    latitude: 49.386138,
+    longitude: -123.076554,
+    elevationMetres: 1231,
+  },
+  {
+    // https://mapcarta.com/N10007060631
+    name: 'Senate Peak',
+    latitude: 49.3851,
+    longitude: -123.057,
+    elevationMetres: 1146,
+  },
+  {
+    // South summit: https://www.peakbagger.com/peak.aspx?pid=66136
+    name: 'Mount Fromme',
+    latitude: 49.383434,
+    longitude: -123.056196,
+    elevationMetres: 1178,
   },
 ];
